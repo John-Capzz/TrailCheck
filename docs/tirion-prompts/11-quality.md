@@ -15,15 +15,18 @@ cloud project is public. They are analysed by a local SonarQube Community Build 
   (1 GB hangs), source mounted read-only, `sonar.working.directory` under `/tmp`, a shared cache folder,
   `sonar.scm.disabled=true`, `sonar.qualitygate.wait=true`, `sonar.javascript.node.maxspace=1024`,
   token passed by environment name only. Time limit 180 seconds. Acceptance-test files are excluded.
-- The gate name comes from `TRAILCHECK_QUALITY_GATE` and there is NO default. When it is unset, or the server
-  has no gate with that name, the result is `unavailable` with the reason. Select that gate for the project and
-  confirm that it was used.
-- Map `OK` to `passed` and `ERROR` to `failed`. `NONE`, `WARN`, a missing result, a scan failure or a timeout
+- The gate name comes from `TRAILCHECK_QUALITY_GATE`, default `Sonar way` (SonarQube's built-in gate).
+  Export `DEFAULT_GATE` and `GATE_ASSUMPTION`: "Sonar way is TrailCheck's own choice. The hackathon
+  organisers have not confirmed which gate they require." Select the named gate for the project, read it back
+  and confirm it was used. When the server has no gate with that name, the result is `unavailable`.
+- Map `OK` to `passed` and `ERROR` to `failed`. `NONE`, `WARN`, a pending or missing result, a scan failure or a timeout
   is `unavailable`. Never map anything else to `passed`.
-- Store the gate name, conditions, `ignoredConditions` and server version as evidence. Delete the candidate's
+- Scans run strictly one at a time.
+- Store the gate name, analysis id, status, timestamp, conditions, `ignoredConditions` and server version
+  as evidence for each fix. Delete the candidate's
   project afterwards.
 
-Tests use a local HTTP server and a fake command runner: every status mapping, unset gate, unknown gate, timeout,
+Tests use a local HTTP server and a fake command runner: every status mapping, default gate, overridden gate, unknown gate, timeout,
 the password and token never appear in output or evidence.
 
 Images: `sonarqube@sha256:823d10b1fb7b1524c9abd339f13caefbe52a5d1e26f5b3d436099b0aa7e941dc`, `sonarsource/sonar-scanner-cli@sha256:8bb84373f00346f9a579adb7ccb2999f8cd050ab7167fa9ae08a16069de03c84`.
