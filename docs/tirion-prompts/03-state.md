@@ -7,7 +7,8 @@ Create `src/state/db.ts`, `src/state/journal.ts`, `test/unit/db.test.ts`, `test/
 the class never reads the clock. Use prepared statements with bound values only.
 
 Tables: `runs`, `items` (one per run and issue), `steps` (primary key run, issue, stage, attempt),
-`checkpoints` (latest JSON per run and issue), `leases` (one per run), `heartbeats`, `model_calls`.
+`checkpoints` (latest JSON per run and issue), `leases` (one per run), `heartbeats`, `model_calls`,
+`records` (append-only: run, nullable issue, type, JSON, time).
 
 ```ts
 class StateDb {
@@ -24,6 +25,10 @@ class StateDb {
   renewLease(runId: string, owner: string, ttlMs: number, now: number): boolean;
   releaseLease(runId: string, owner: string): void;
   heartbeat(runId: string, stateJson: string, now: number): void;
+  lastHeartbeat(runId: string): { at: number; stateJson: string } | undefined;
+  addRecord(runId: string, issueId: string | null, type: RecordType, json: string, now: number): void;
+  listRecords(runId: string, type?: RecordType): { issueId: string | null; type: RecordType; json: string; at: number }[];
+  listSteps(runId: string): StepRow[];  // key, status, tries, startedAt, finishedAt, resultJson
   recordModelCall(call: ModelCall): void;
   modelCallSummary(runId: string): ModelCallSummary;
   close(): void;
@@ -36,7 +41,9 @@ class StateDb {
   different result it throws. Completing a step that never began throws.
 - `acquireLease` is atomic: it succeeds only when there is no lease, it has expired, or the owner
   already holds it. `renewLease` fails when another owner holds it or it has expired.
-- `ModelCall`: runId, issueId (nullable), kind, model, startedAt, latencyMs, outcome
+- `RecordType` is `agent_run | evidence | verdict | error | recovery | wait | process`. Records are never
+  updated or deleted.
+- `ModelCall`: runId, issueId (nullable), kind, model, endpoint (URL without credentials), startedAt, latencyMs, outcome
   (`ok`, `rate_limited`, `timeout`, `error`), inputTokens, outputTokens (both nullable), retry.
 - `ModelCallSummary`: calls, ok, rateLimited, timeouts, errors, inputTokens, outputTokens,
   medianLatencyMs, maxLatencyMs (latencies over `ok` calls, null when there are none).

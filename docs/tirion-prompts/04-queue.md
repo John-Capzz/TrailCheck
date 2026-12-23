@@ -6,7 +6,7 @@ NVIDIA's free endpoint refuses simultaneous requests with HTTP 429 and sends no 
 All model work, including a whole Tirion session, goes through one queue.
 
 `ModelCallError extends Error` has declared fields `kind: "rate_limited" | "timeout" | "server" |
-"auth" | "invalid"` and `retryAfterMs: number | undefined`, set in its constructor
+"connection" | "auth" | "invalid"` and `retryAfterMs: number | undefined`, set in its constructor
 `(message, kind, retryAfterMs?)`. Do not use parameter properties.
 
 ```ts
@@ -27,11 +27,13 @@ export class QuotaExhaustedError extends Error {}
 ```
 
 - One task at a time, first in first out. A failing task never blocks the ones after it.
-- Retry only `rate_limited`, `timeout` and `server`. `auth` and `invalid` fail at once.
+- Retry only `rate_limited`, `timeout`, `server` and `connection`. `auth` and `invalid` fail at once.
 - Wait `retryAfterMs` when given, otherwise exponential backoff plus up to 20% jitter, capped.
 - After the last retry of a `rate_limited` task throw `QuotaExhaustedError`; otherwise rethrow.
 - `onCall` runs once per attempt with kind, startedAt, latencyMs, outcome, tokens and retry number.
 - `onWait` lets reports separate waiting from work. Never wait for any other reason.
+- `run` takes an optional third argument `signal: AbortSignal`; aborting rejects a queued or waiting
+  task at once and starts no further attempt.
 
 Tests use a fake clock and never really sleep: order, one at a time, spacing, backoff sequence and cap,
-retry-after, no retry on `auth`, exhaustion, a failure not blocking later tasks, one record per attempt.
+retry-after, no retry on `auth`, exhaustion, a failure not blocking later tasks, one record per attempt, abort while queued and while backing off.
